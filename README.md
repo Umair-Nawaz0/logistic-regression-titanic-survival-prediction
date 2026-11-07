@@ -6,147 +6,60 @@
 [![Plotly](https://img.shields.io/badge/Plotly-Interactive%20Data%20Viz-3F4F75.svg)](https://plotly.com/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A binary classification machine learning project applying **Logistic Regression** to predict passenger survival on the Titanic, incorporating rigorous data imputation, categorical feature encoding, and comprehensive metric evaluation.
+---
+
+### The Problem It Solves
+Historical emergency records contain incomplete demographic information, missing fields, and disparate categorical factors that obscure which attributes determined survival. Understanding the odds of survival in disaster evacuation scenarios requires statistical modeling rather than intuition. This project builds a binary classification pipeline to predict passenger survival probabilities accurately.
+
+### How It Solves It
+Implements a Logistic Regression model utilizing median data imputation for missing ages, One-Hot Encoding for categorical features (`Sex`, `Embarked`), and feature pruning on non-predictive metadata, reaching an **ROC-AUC of 0.8203** and **79.78% overall test accuracy**.
 
 ---
 
-## Table of Contents
+### Quick Summary: What It Has Done & What It Does
+*(Fast overview for users who want the essential takeaways without reading the full report)*
 
-- [Overview](#overview)
-- [Key Highlights](#key-highlights)
-- [Workflow Architecture](#workflow-architecture)
-- [Dataset & Preprocessing](#dataset--preprocessing)
-- [Model Implementation](#model-implementation)
-- [Evaluation & Confusion Matrix](#evaluation--confusion-matrix)
-- [Repository Structure](#repository-structure)
-- [Getting Started](#getting-started)
-- [Author](#author)
-
----
-
-## Overview
-
-The sinking of the Titanic is one of the most infamous shipwrecks in history. While elements of luck were involved in surviving, evidence suggests some groups of passengers were significantly more likely to survive than others (e.g., women, children, and upper-class travelers). This project develops a predictive binary classification model to determine whether a passenger survived based on socioeconomic and demographic indicators.
+- **What It Has Done**:
+  - Imputed missing ages using median values and pruned high-sparsity columns (`Cabin`, `Ticket`).
+  - Encoded socioeconomic indicators (`Pclass`, `Sex`, `SibSp`, `Parch`, `Fare`).
+  - Trained a sigmoid-based Logistic Regression classifier on 891 historical passenger records.
+  - Evaluated decision boundaries, achieving **72.60% Precision**, **76.81% Recall**, and **0.8203 ROC-AUC**.
+- **What It Does**:
+  - Evaluates any passenger profile and outputs the exact probability of survival.
+  - Highlights demographic priorities during evacuations (quantifying the statistical survival advantage of women and upper-class travelers).
 
 ---
 
-## Key Highlights
+## Model Performance & Confusion Matrix
 
-- **Data Imputation & Cleaning**: Imputed missing `Age` values using median imputation; handled missing `Embarked` entries; pruned high-cardinality/uninformative columns (`PassengerId`, `Name`, `Ticket`, `Cabin`).
-- **One-Hot Categorical Encoding**: Encoded categorical attributes `Sex` and `Embarked` into binary numerical features.
-- **Model Training**: Trained a **Logistic Regression** classifier using standard cross-validation splitting.
-- **Strong Classification Performance**:
-  - **Accuracy**: **79.78%**
-  - **Precision**: **72.60%**
-  - **Recall**: **76.81%**
-  - **ROC-AUC Score**: **0.8203**
-- **Confusion Matrix Analysis**: Visualized True Positives, True Negatives, False Positives, and False Negatives using interactive Plotly heatmaps.
-
----
-
-## Workflow Architecture
+| Metric | Score / Value | Interpretation |
+| :--- | :--- | :--- |
+| **Accuracy** | **79.78%** | Overall correct survival classifications |
+| **ROC-AUC Score** | **0.8203** | Excellent separability between survivors and casualties |
+| **Recall (Sensitivity)** | **76.81%** | Successfully identified 53 out of 69 true survivors |
+| **Precision** | **72.60%** | Reliability of positive survival predictions |
 
 ```mermaid
-flowchart TD
-    A["Raw Titanic Dataset<br/>(891 records)"] --> B["Missing Value Analysis<br/>(Age & Embarked Imputation)"]
-    B --> C["Feature Pruning<br/>(Drop Ticket, Cabin, Name)"]
-    C --> D["One-Hot Encoding<br/>(Sex & Embarked)"]
-    D --> E["80/20 Train-Test Split"]
-    E --> F["Logistic Regression Model<br/>Training & Fitting"]
-    F --> G["Model Inference &<br/>Threshold Classification"]
-    G --> H["Performance Evaluation<br/>(ROC-AUC, Precision, Recall, F1)"]
+flowchart LR
+    Data["Raw Manifest Data<br/>(891 records)"] --> Clean["Median Imputation &<br/>Categorical Encoding"]
+    Clean --> Train["Logistic Regression<br/>Training"]
+    Train --> Eval["Accuracy: 79.78%<br/>ROC-AUC: 0.8203"]
 ```
 
 ---
 
-## Dataset & Preprocessing
-
-### Preprocessing Strategy
-
-1. **Missing Data Imputation**:
-   - `Age`: Median imputation preserves the central tendency without being distorted by age extremes.
-   - `Embarked`: Cleaned records with missing port information.
-   - `Cabin`: Dropped due to extreme sparsity (>75% null values).
-2. **Feature Pruning**:
-   - Dropped identifier columns (`PassengerId`, `Ticket`, `Name`) to prevent overfitting.
-3. **One-Hot Encoding**:
-   - Transformed `Sex` (Male/Female) and `Embarked` (C, Q, S) using `OneHotEncoder`.
-
-### Feature Set
-
-| Feature | Type | Description |
-| :--- | :--- | :--- |
-| `Pclass` | Ordinal | Passenger ticket class (1 = 1st, 2 = 2nd, 3 = 3rd) |
-| `Sex` | Binary | Biological sex of the passenger |
-| `Age` | Numerical | Passenger age in years |
-| `SibSp` | Numerical | Number of siblings / spouses aboard the Titanic |
-| `Parch` | Numerical | Number of parents / children aboard the Titanic |
-| `Fare` | Numerical | Passenger fare paid |
-| `Embarked` | Categorical | Port of embarkation (C = Cherbourg, Q = Queenstown, S = Southampton) |
-| **`Survived`** | **Target** | **Survival status (0 = Did not survive, 1 = Survived)** |
-
----
-
-## Model Implementation
-
-- **Algorithm**: Logistic Regression (`sklearn.linear_model.LogisticRegression`)
-- **Loss Function**: Binary Cross-Entropy (Log Loss)
-- **Train/Test Split**: 80% Training, 20% Testing (`random_state=42`)
-- **Decision Function**: Sigmoid transformation mapping linear combinations into probabilities $\in [0, 1]$:
-
-$$\sigma(z) = \frac{1}{1 + e^{-z}}$$
-
----
-
-## Evaluation & Confusion Matrix
-
-### Quantitative Results
-
-| Metric | Score | Analysis |
-| :--- | :--- | :--- |
-| **Accuracy** | **79.78%** | Reliable overall classification accuracy across classes |
-| **Precision** | **72.60%** | When predicting survival, the model is correct ~72.6% of the time |
-| **Recall** | **76.81%** | The model successfully identified 76.8% of all true survivors |
-| **ROC-AUC Score** | **0.8203** | Strong class separability across probability thresholds |
-
-### Confusion Matrix Breakdown (Test Set: $N = 178$)
-
-| | Predicted Non-Survivor (0) | Predicted Survivor (1) |
-| :--- | :---: | :---: |
-| **Actual Non-Survivor (0)** | **89** (True Negative) | **20** (False Positive) |
-| **Actual Survivor (1)** | **16** (False Negative) | **53** (True Positive) |
-
----
-
-## Repository Structure
-
-```plaintext
-logistic-regression-titanic-survival-prediction/
-├── logistic_regression_titanic_survival_prediction.pdf   # Complete analysis report & exported notebook
-└── README.md                                             # Project documentation
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Python 3.8+
-- Scikit-Learn
-- Pandas
-- NumPy
-- Plotly
-
-### Environment Setup
+## Quick Start
 
 ```bash
+# Clone the repository
+git clone https://github.com/Umair-Nawaz0/logistic-regression-titanic-survival-prediction.git
+cd logistic-regression-titanic-survival-prediction
+
+# Install dependencies
 pip install pandas numpy scikit-learn plotly
 ```
 
-### Viewing Project Documentation
-
-Inspect the complete experimental pipeline, code executions, and interactive confusion matrix in [`logistic_regression_titanic_survival_prediction.pdf`](./logistic_regression_titanic_survival_prediction.pdf).
+Detailed notebook runs and charts are available in [`logistic_regression_titanic_survival_prediction.pdf`](logistic_regression_titanic_survival_prediction.pdf).
 
 ---
 
