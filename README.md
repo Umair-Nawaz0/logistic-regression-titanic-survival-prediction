@@ -48,6 +48,16 @@ flowchart LR
 
 ---
 
+## Known Limitations
+
+The results above are reported exactly as the notebook produced them. Some steps of the analysis can make them an unreliable estimate of performance on new data; these are the changes to make when the notebook is next re-run:
+
+- **Feature selection on all rows.** Features are chosen by their correlation with `Survived` computed on all 889 rows, including the test passengers. Select features using the training split only (or with cross-validation).
+- **`Pclass` is dropped.** Passenger class has the second-strongest correlation with survival in the notebook (r = -0.34) but is removed together with `Age` and `SibSp`. Adding it back is the most obvious way to try to improve the model.
+- **Imputation fitted on all rows.** The `Age` median is computed before the split. It has no effect on the current model because `Age` is dropped, but if `Age` is used, compute the median on the training split only.
+
+---
+
 ## Quick Start
 
 This repository holds the write-up of the analysis: the executed notebook is exported to [`logistic_regression_titanic_survival_prediction.pdf`](logistic_regression_titanic_survival_prediction.pdf), with every code cell and its output. The notebook file and the dataset are not included.
