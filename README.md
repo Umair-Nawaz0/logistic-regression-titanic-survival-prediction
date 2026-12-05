@@ -1,7 +1,7 @@
 # Titanic Survival Prediction Using Logistic Regression
 
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
-[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.0%2B-orange.svg)](https://scikit-learn.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.2%2B-orange.svg)](https://scikit-learn.org/)
 [![Pandas](https://img.shields.io/badge/Pandas-Data%20Analysis-150458.svg)](https://pandas.pydata.org/)
 [![Plotly](https://img.shields.io/badge/Plotly-Interactive%20Data%20Viz-3F4F75.svg)](https://plotly.com/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -50,16 +50,20 @@ flowchart LR
 
 ## Quick Start
 
+This repository holds the write-up of the analysis: the executed notebook is exported to [`logistic_regression_titanic_survival_prediction.pdf`](logistic_regression_titanic_survival_prediction.pdf), with every code cell and its output. The notebook file and the dataset are not included.
+
 ```bash
 # Clone the repository
 git clone https://github.com/Umair-Nawaz0/logistic-regression-titanic-survival-prediction.git
 cd logistic-regression-titanic-survival-prediction
 
-# Install dependencies
-pip install pandas numpy scikit-learn plotly
+# Create a virtual environment and install the dependencies (pandas, NumPy, scikit-learn and Plotly)
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-Detailed notebook runs and charts are available in [`logistic_regression_titanic_survival_prediction.pdf`](logistic_regression_titanic_survival_prediction.pdf).
+To reproduce the results, copy the code cells from the PDF into a notebook and point the `pd.read_csv(...)` call (a local `Downloads` path in the original) at your copy of `train.csv`. It is the `train.csv` file (891 passengers) from the [Kaggle Titanic competition](https://www.kaggle.com/competitions/titanic/data).
 
 ---
 
