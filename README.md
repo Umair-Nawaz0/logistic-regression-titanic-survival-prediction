@@ -12,7 +12,7 @@
 Historical emergency records contain incomplete demographic information, missing fields, and disparate categorical factors that obscure which attributes determined survival. Understanding the odds of survival in disaster evacuation scenarios requires statistical modeling rather than intuition. This project builds a binary classification pipeline to predict passenger survival probabilities accurately.
 
 ### How It Solves It
-Implements a Logistic Regression model utilizing median data imputation for missing ages, One-Hot Encoding for categorical features (`Sex`, `Embarked`), and feature pruning on non-predictive metadata, reaching an **ROC-AUC of 0.8203** and **79.78% overall test accuracy**.
+Implements a Logistic Regression model after cleaning the data (dropping the 2 rows with no `Embarked`, median-imputing `Age`), One-Hot Encoding the categorical features (`Sex`, `Embarked`) and keeping the features chosen by correlation with survival, reaching an **ROC-AUC of 0.8203** and **79.78% overall test accuracy**.
 
 ---
 
@@ -20,13 +20,13 @@ Implements a Logistic Regression model utilizing median data imputation for miss
 *(Fast overview for users who want the essential takeaways without reading the full report)*
 
 - **What It Has Done**:
-  - Imputed missing ages using median values and pruned high-sparsity columns (`Cabin`, `Ticket`).
-  - Encoded socioeconomic indicators (`Pclass`, `Sex`, `SibSp`, `Parch`, `Fare`).
-  - Trained a sigmoid-based Logistic Regression classifier on 891 historical passenger records.
+  - Dropped the 2 passengers with no `Embarked` value (889 rows remain), imputed missing ages with the median, and removed `Cabin` (687 missing values) plus the free-text `Name` and `Ticket` columns.
+  - One-Hot Encoded `Sex` and `Embarked`, then kept 5 model features: `Parch`, `Fare`, `Sex_female`, `Embarked_C` and `Embarked_Q` (`Pclass`, `Age` and `SibSp` were dropped at the feature-selection step).
+  - Trained a sigmoid-based Logistic Regression classifier on an 80/20 split (711 training / 178 test passengers, `random_state=42`).
   - Evaluated decision boundaries, achieving **72.60% Precision**, **76.81% Recall**, and **0.8203 ROC-AUC**.
 - **What It Does**:
   - Evaluates any passenger profile and outputs the exact probability of survival.
-  - Highlights demographic priorities during evacuations (quantifying the statistical survival advantage of women and upper-class travelers).
+  - Highlights demographic priorities during evacuations (most clearly the survival advantage of women; `Sex_female` has the strongest correlation with survival, r = 0.54).
 
 ---
 
@@ -35,7 +35,7 @@ Implements a Logistic Regression model utilizing median data imputation for miss
 | Metric | Score / Value | Interpretation |
 | :--- | :--- | :--- |
 | **Accuracy** | **79.78%** | Overall correct survival classifications |
-| **ROC-AUC Score** | **0.8203** | Excellent separability between survivors and casualties |
+| **ROC-AUC Score** | **0.8203** | Good separability between survivors and casualties |
 | **Recall (Sensitivity)** | **76.81%** | Successfully identified 53 out of 69 true survivors |
 | **Precision** | **72.60%** | Reliability of positive survival predictions |
 
