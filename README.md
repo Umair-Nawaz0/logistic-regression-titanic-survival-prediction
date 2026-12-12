@@ -1,83 +1,130 @@
 # Titanic Survival Prediction Using Logistic Regression
 
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-blue.svg)](https://www.python.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.2%2B-orange.svg)](https://scikit-learn.org/)
 [![Pandas](https://img.shields.io/badge/Pandas-Data%20Analysis-150458.svg)](https://pandas.pydata.org/)
 [![Plotly](https://img.shields.io/badge/Plotly-Interactive%20Data%20Viz-3F4F75.svg)](https://plotly.com/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
----
+A binary-classification exercise: predict whether a Titanic passenger
+survived from passenger class, sex, age, family size, fare and port of
+embarkation, using logistic regression in a leakage-free scikit-learn
+pipeline.
 
-### The Problem It Solves
-Historical emergency records contain incomplete demographic information, missing fields, and disparate categorical factors that obscure which attributes determined survival. Understanding the odds of survival in disaster evacuation scenarios requires statistical modeling rather than intuition. This project builds a binary classification pipeline to predict passenger survival probabilities accurately.
+> **Methodology fix:** an earlier version of this notebook selected features
+> by their correlation with `Survived` computed on all rows (test set
+> included) and dropped `Pclass` in the process. The code has been fixed and
+> re-run; the original exact transcription from the PDF export is preserved
+> in the git history (commit *"Add notebook and script transcribed exactly
+> from PDF"*), and the PDF itself is still in this repo.
 
-### How It Solves It
-Implements a Logistic Regression model after cleaning the data (dropping the 2 rows with no `Embarked`, median-imputing `Age`), One-Hot Encoding the categorical features (`Sex`, `Embarked`) and keeping the features chosen by correlation with survival, reaching an **ROC-AUC of 0.8203** and **79.78% overall test accuracy**.
+## Dataset
 
----
+- **Source:** [Kaggle Titanic competition](https://www.kaggle.com/competitions/titanic/data),
+  `train.csv` — 891 passengers, 12 columns, target `Survived`.
+- The competition data is licensed "Subject to Competition Rules", so the raw
+  file is **not redistributed** here. To run the project, sign in to Kaggle,
+  download `train.csv` from the competition data page, and place it at
+  `data/train.csv` (see [`data/README.md`](data/README.md)).
+- Features used: `Pclass`, `Sex`, `Age`, `SibSp`, `Parch`, `Fare`,
+  `Embarked`. `Cabin` (687/891 missing), `Name`, `Ticket` and `PassengerId`
+  are not used.
 
-### Quick Summary: What It Has Done & What It Does
-*(Fast overview for users who want the essential takeaways without reading the full report)*
-
-- **What It Has Done**:
-  - Dropped the 2 passengers with no `Embarked` value (889 rows remain), imputed missing ages with the median, and removed `Cabin` (687 missing values) plus the free-text `Name` and `Ticket` columns.
-  - One-Hot Encoded `Sex` and `Embarked`, then kept 5 model features: `Parch`, `Fare`, `Sex_female`, `Embarked_C` and `Embarked_Q` (`Pclass`, `Age` and `SibSp` were dropped at the feature-selection step).
-  - Trained a sigmoid-based Logistic Regression classifier on an 80/20 split (711 training / 178 test passengers, `random_state=42`).
-  - Evaluated decision boundaries, achieving **72.60% Precision**, **76.81% Recall**, and **0.8203 ROC-AUC**.
-- **What It Does**:
-  - Evaluates any passenger profile and outputs the exact probability of survival.
-  - Highlights demographic priorities during evacuations (most clearly the survival advantage of women; `Sex_female` has the strongest correlation with survival, r = 0.54).
-
----
-
-## Model Performance & Confusion Matrix
-
-| Metric | Score / Value | Interpretation |
-| :--- | :--- | :--- |
-| **Accuracy** | **79.78%** | Overall correct survival classifications |
-| **ROC-AUC Score** | **0.8203** | Good separability between survivors and casualties |
-| **Recall (Sensitivity)** | **76.81%** | Successfully identified 53 out of 69 true survivors |
-| **Precision** | **72.60%** | Reliability of positive survival predictions |
-
-```mermaid
-flowchart LR
-    Data["Raw Manifest Data<br/>(891 records)"] --> Clean["Median Imputation &<br/>Categorical Encoding"]
-    Clean --> Train["Logistic Regression<br/>Training"]
-    Train --> Eval["Accuracy: 79.78%<br/>ROC-AUC: 0.8203"]
-```
-
----
-
-## Known Limitations
-
-The results above are reported exactly as the notebook produced them. Some steps of the analysis can make them an unreliable estimate of performance on new data; these are the changes to make when the notebook is next re-run:
-
-- **Feature selection on all rows.** Features are chosen by their correlation with `Survived` computed on all 889 rows, including the test passengers. Select features using the training split only (or with cross-validation).
-- **`Pclass` is dropped.** Passenger class has the second-strongest correlation with survival in the notebook (r = -0.34) but is removed together with `Age` and `SibSp`. Adding it back is the most obvious way to try to improve the model.
-- **Imputation fitted on all rows.** The `Age` median is computed before the split. It has no effect on the current model because `Age` is dropped, but if `Age` is used, compute the median on the training split only.
-
----
-
-## Quick Start
-
-This repository holds the write-up of the analysis: the executed notebook is exported to [`logistic_regression_titanic_survival_prediction.pdf`](logistic_regression_titanic_survival_prediction.pdf), with every code cell and its output. The notebook file and the dataset are not included.
+## How to run
 
 ```bash
-# Clone the repository
 git clone https://github.com/Umair-Nawaz0/logistic-regression-titanic-survival-prediction.git
 cd logistic-regression-titanic-survival-prediction
-
-# Create a virtual environment and install the dependencies (pandas, NumPy, scikit-learn and Plotly)
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+# download train.csv from Kaggle into data/ (see above), then either:
+jupyter notebook logistic-regression-titanic-survival-prediction.ipynb
+# or run the identical script version:
+python logistic-regression-titanic-survival-prediction.py
 ```
 
-To reproduce the results, copy the code cells from the PDF into a notebook and point the `pd.read_csv(...)` call (a local `Downloads` path in the original) at your copy of `train.csv`. It is the `train.csv` file (891 passengers) from the [Kaggle Titanic competition](https://www.kaggle.com/competitions/titanic/data).
+## Methodology
 
----
+1. **Split first.** 80/20 train/test split (`random_state=42`, the same split
+   as the original notebook). Nothing is fitted before the split. Because
+   rows with missing `Embarked` are no longer dropped, the split is
+   712 train / 179 test (originally 711 / 178 on 889 rows).
+2. **Pipeline preprocessing, fitted on training data only:**
+   - numeric (`Pclass`, `Age`, `SibSp`, `Parch`, `Fare`): median imputation
+     → standardisation;
+   - categorical (`Sex`, `Embarked`): most-frequent imputation → one-hot
+     encoding (first category dropped as reference).
+3. **Model:** `LogisticRegression(max_iter=1000)` on the pipeline output.
+   `Pclass` is kept as a feature — it is one of the strongest correlates of
+   survival (r ≈ −0.34) and dropping it was the original notebook's main
+   mistake.
+4. **Evaluation:** 5-fold stratified cross-validation on the training set,
+   then the held-out test set scored once (accuracy, precision, recall, F1,
+   ROC-AUC, confusion matrix, ROC curve).
+5. **Interpretation:** fitted coefficients are reported as odds ratios.
+   Numeric coefficients are per 1 standard-deviation increase; one-hot
+   coefficients are relative to `Sex_female` / `Embarked_C`.
+
+### What was wrong before
+
+- Features were chosen by correlation with `Survived` on **all 889 rows**,
+  test passengers included (feature-selection leakage), and that step dropped
+  `Pclass`, `Age` and `SibSp`, leaving only `Parch`, `Fare`, `Sex_female`,
+  `Embarked_C`, `Embarked_Q`.
+- `Age` was median-imputed and `Sex`/`Embarked` one-hot encoded **before**
+  the split, so preprocessing statistics came from the full dataset.
+
+## Results (honest, before vs after)
+
+| | Before (leaky selection, no `Pclass`) | After (this version) |
+| :--- | :---: | :---: |
+| Test accuracy | 0.7978 | **0.8101** |
+| Test ROC-AUC | 0.8203 | **0.8826** |
+| Test precision | 0.7260 | 0.7857 |
+| Test recall | 0.7681 | 0.7432 |
+| Test F1 | — | 0.7639 |
+| Confusion matrix | — | `[[90, 15], [19, 55]]` |
+
+Cross-validation on the training set (5-fold stratified, after):
+accuracy **0.7963 ± 0.0272**, ROC-AUC **0.8426 ± 0.0231**, F1 **0.7179 ± 0.0332**.
+The single test split happens to score higher than the CV average, so the CV
+numbers are the more trustworthy estimate of performance on unseen
+passengers from the same manifest.
+
+Coefficient highlights (odds ratios): being male vs female ≈ **0.07**
+(`Sex_male` coefficient −2.59) — by far the strongest association; each
+standard-deviation increase in `Pclass` (i.e. travelling in a lower class)
+multiplies the odds of survival by ≈ **0.46**; older age (≈ 0.67 per SD) and
+more siblings/spouses aboard (≈ 0.71 per SD) are also associated with lower
+survival odds. These are associations in one historical sample, not causal
+effects.
+
+## Limitations
+
+- Small, single historical dataset (891 passengers); results do not
+  generalise beyond this manifest, and no external validation is possible.
+- `Cabin`/`Deck`, title extraction from `Name`, and family-size feature
+  engineering — all known to help on this dataset — are deliberately not
+  used, to keep the model a simple, interpretable baseline.
+- `Pclass` is treated as a numeric (ordinal) variable and `Fare` is used
+  raw (right-skewed); a log transform or treating class as categorical
+  could change coefficients slightly.
+- A single 80/20 test split is noisy (± a few points); the CV estimates
+  above should be quoted alongside the test score.
+- This is a learning exercise on a well-known benchmark, not a safety or
+  evacuation-planning tool.
+
+## Repository contents
+
+- `logistic-regression-titanic-survival-prediction.ipynb` — executed notebook
+- `logistic-regression-titanic-survival-prediction.py` — same code as a script
+- `logistic_regression_titanic_survival_prediction.pdf` — PDF export of the
+  original notebook (pre-fix)
+- `data/README.md` — dataset download instructions
+- `requirements.txt`, `LICENSE` (MIT)
 
 ## Author
 
-**Umair Nawaz**  
+**Sardar Umair Nawaz Khan**
 - GitHub: [@Umair-Nawaz0](https://github.com/Umair-Nawaz0)

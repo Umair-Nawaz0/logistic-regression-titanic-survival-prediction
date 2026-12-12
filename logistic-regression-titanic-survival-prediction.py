@@ -1,115 +1,157 @@
-# Transcribed from logistic_regression_titanic_survival_prediction.pdf (cells [217]-[249], plus the final empty cell).
-# Only adaptation: read_csv path changed from "/home/umair-nawaz/Downloads/train.csv" to "data/train.csv".
-# Cell [233] is truncated at the PDF page margin at "inplac"; it was completed as
-# "inplace=True)", consistent with the [234] output. No other code was added or changed.
+# Titanic survival prediction with logistic regression.
+#
+# Methodology fix (see README): the original notebook chose features by their
+# correlation with `Survived` computed on ALL rows (test set included) and, in
+# doing so, dropped `Pclass` -- the second-strongest correlate of survival --
+# along with `Age` and `SibSp`. It also median-imputed `Age` and one-hot
+# encoded before the train/test split. This version keeps the same overall
+# structure and the same 80/20 split (`random_state=42`) so results stay
+# comparable, but:
+#   * keeps `Pclass` (and `Age`, `SibSp`) as features,
+#   * splits FIRST, then fits imputation / scaling / encoding inside an
+#     sklearn Pipeline on the training data only,
+#   * reports stratified cross-validation on the training set, and
+#   * interprets the fitted coefficients (odds ratios).
+# The original exact transcription from the PDF is preserved in git history.
 
-# %% [217]
-import pandas as pd
+# %% [markdown]
+# # Titanic Survival Prediction — Logistic Regression
+#
+# Predicts whether a passenger survived, using a leakage-free pipeline:
+# the data is split first, and all imputation, scaling and encoding are
+# fitted on the training split only. `Pclass` is kept as a feature.
+
+# %%
 import numpy as np
-from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import train_test_split
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import OneHotEncoder
-from sklearn.metrics import f1_score
-from sklearn.metrics import accuracy_score
-from sklearn.metrics import precision_score
-from sklearn.metrics import recall_score
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+)
+from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-# %% [218]
+# %%
+# Kaggle Titanic competition data (not redistributed in this repo; see
+# data/README.md for how to download train.csv into data/).
 df = pd.read_csv("data/train.csv")
+df.shape
 
-# %% [219]
+# %%
 df.isnull().sum()
 
-# %% [220]
-new_df=df.dropna(subset=["Embarked"])
+# %% [markdown]
+# `Cabin` is mostly missing (687/891) and `Name`/`Ticket` are free text /
+# identifiers, so they are dropped, as in the original. Unlike the original,
+# rows are **not** dropped for missing `Embarked`, and `Age` is **not**
+# imputed here: missing values are handled inside the pipeline, fitted on
+# the training split only.
 
-# %% [221]
-new_df.fillna({"Age": new_df["Age"].median()}, inplace=True)
+# %%
+features = ["Pclass", "Sex", "Age", "SibSp", "Parch", "Fare", "Embarked"]
+X = df[features]
+y = df["Survived"]
+X.head()
 
-# %% [222]
-new_df.isnull().sum()
+# %%
+# Split FIRST (same 80/20 split and seed as the original notebook, so the
+# before/after metrics are comparable). Nothing is fitted before this point.
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+print(f"Train: {len(X_train)} passengers, Test: {len(X_test)} passengers")
 
-# %% [223]
-new_df.drop(columns=["Cabin","Name","Ticket"],inplace=True)
+# %% [markdown]
+# ## Pipeline
+#
+# Numeric features (`Pclass`, `Age`, `SibSp`, `Parch`, `Fare`): median
+# imputation, then standardisation. Categorical features (`Sex`, `Embarked`):
+# most-frequent imputation, then one-hot encoding with the first category
+# dropped (so coefficients are relative to `Sex_female` / `Embarked_C`).
+# Every step is fitted on training data only — including inside each
+# cross-validation fold.
 
-# %% [224]
-new_df.isnull().sum()
+# %%
+numeric_features = ["Pclass", "Age", "SibSp", "Parch", "Fare"]
+categorical_features = ["Sex", "Embarked"]
 
-# %% [225]
-new_df
+preprocess = ColumnTransformer(
+    [
+        (
+            "num",
+            Pipeline(
+                [
+                    ("imputer", SimpleImputer(strategy="median")),
+                    ("scaler", StandardScaler()),
+                ]
+            ),
+            numeric_features,
+        ),
+        (
+            "cat",
+            Pipeline(
+                [
+                    ("imputer", SimpleImputer(strategy="most_frequent")),
+                    ("onehot", OneHotEncoder(drop="first", handle_unknown="ignore")),
+                ]
+            ),
+            categorical_features,
+        ),
+    ]
+)
 
-# %% [226]
-new_df.reset_index(drop=True,inplace=True)
+model = Pipeline(
+    [
+        ("preprocess", preprocess),
+        ("classifier", LogisticRegression(max_iter=1000)),
+    ]
+)
 
-# %% [227]
-ohe = OneHotEncoder(sparse_output=False)
-encoded = ohe.fit_transform(new_df[["Sex","Embarked"]])
-encoded_df = pd.DataFrame(encoded , columns=ohe.get_feature_names_out())
-new_df = pd.concat([new_df,encoded_df],axis=1)
-new_df
+# %% [markdown]
+# ## Cross-validation (training set only)
+#
+# 5-fold stratified CV gives a less split-dependent estimate than a single
+# test score. The held-out test set is scored once, afterwards.
 
-# %% [228]
-new_df.drop(columns=["Sex","Embarked"],inplace=True)
+# %%
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+cv_results = cross_validate(
+    model,
+    X_train,
+    y_train,
+    cv=cv,
+    scoring=["accuracy", "roc_auc", "f1"],
+)
+for metric in ["accuracy", "roc_auc", "f1"]:
+    scores = cv_results[f"test_{metric}"]
+    print(f"CV {metric}: {scores.mean():.4f} +/- {scores.std():.4f}")
 
-# %% [229]
-new_df
+# %%
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+y_prob = model.predict_proba(X_test)[:, 1]
 
-# %% [230]
-new_df
+print(f"Test accuracy:  {accuracy_score(y_test, y_pred):.4f}")
+print(f"Test precision: {precision_score(y_test, y_pred):.4f}")
+print(f"Test recall:    {recall_score(y_test, y_pred):.4f}")
+print(f"Test F1:        {f1_score(y_test, y_pred):.4f}")
+print(f"Test ROC-AUC:   {roc_auc_score(y_test, y_prob):.4f}")
 
-# %% [231]
-corr=new_df.corr()["Survived"]
-
-# %% [232]
-corr
-
-# %% [233]
-X = new_df
-y = X["Survived"]
-X.drop(columns=["Survived","PassengerId","Pclass","Age","SibSp","Sex_male","Embarked_S"],inplace=True)
-
-# %% [234]
-X
-
-# %% [235]
-X_train,X_test,Y_train,Y_test = train_test_split(X,y,test_size=0.2,random_state=42)
-
-# %% [236]
-model = LogisticRegression()
-model.fit(X_train,Y_train)
-
-# %% [237]
-Y_pred = model.predict(X_test)
-
-# %% [238]
-Y_test
-
-# %% [239]
-Y_pred
-
-# %% [240]
-Accuracy = accuracy_score(Y_test,Y_pred)
-Accuracy
-
-# %% [241]
-Precision = precision_score(Y_test,Y_pred)
-Precision
-
-# %% [242]
-Recall = recall_score(Y_test,Y_pred)
-Recall
-
-# %% [243]
-ConfusionMatrix = confusion_matrix(Y_test,Y_pred)
-ConfusionMatrix
-
-# %% [245]
-import plotly.express as px
-from sklearn.metrics import confusion_matrix
-
-cm = confusion_matrix(Y_test, Y_pred)
+# %%
+cm = confusion_matrix(y_test, y_pred)
+print("Confusion matrix (rows = actual, cols = predicted):")
+print(cm)
 
 fig = px.imshow(
     cm,
@@ -118,33 +160,43 @@ fig = px.imshow(
     labels=dict(x="Predicted", y="Actual", color="Count"),
     x=["No", "Yes"],
     y=["No", "Yes"],
-    title="Confusion Matrix"
+    title="Confusion Matrix",
 )
-
 fig.show()
 
-# %% [249]
-from sklearn.metrics import roc_curve, roc_auc_score
-import plotly.graph_objects as go
-
-Y_prob = model.predict_proba(X_test)[:,1]
-
-fpr, tpr, _ = roc_curve(Y_test, Y_prob)
-
+# %%
+fpr, tpr, _ = roc_curve(y_test, y_prob)
 fig = go.Figure()
-
-fig.add_trace(go.Scatter(x=fpr, y=tpr, mode='lines', name='ROC Curve'))
-fig.add_trace(go.Scatter(x=[0,1], y=[0,1], mode='lines', name='Random', line=dict(dash='dash')))
-
-
+fig.add_trace(go.Scatter(x=fpr, y=tpr, mode="lines", name="ROC Curve"))
+fig.add_trace(
+    go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Random", line=dict(dash="dash"))
+)
 fig.update_layout(
     title="ROC Curve",
     xaxis_title="False Positive Rate",
-    yaxis_title="True Positive Rate"
+    yaxis_title="True Positive Rate",
 )
-
 fig.show()
 
-print("AUC Score:", roc_auc_score(Y_test, Y_prob))
+print("AUC Score:", roc_auc_score(y_test, y_prob))
 
-# %% [ ]
+# %% [markdown]
+# ## Coefficient interpretation
+#
+# Numeric features were standardised, so their coefficients are the change in
+# log-odds of survival per 1 standard-deviation increase. One-hot
+# coefficients are relative to the dropped reference categories
+# (`Sex_female`, `Embarked_C`). `exp(coefficient)` is the odds ratio.
+# These are associations in this historical sample, not causal effects.
+
+# %%
+feature_names = model.named_steps["preprocess"].get_feature_names_out()
+coefficients = model.named_steps["classifier"].coef_[0]
+coef_table = pd.DataFrame(
+    {
+        "feature": feature_names,
+        "coefficient": coefficients,
+        "odds_ratio": np.exp(coefficients),
+    }
+).sort_values("coefficient", ascending=False)
+coef_table

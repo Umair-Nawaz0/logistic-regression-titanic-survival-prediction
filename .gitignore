@@ -1,3 +1,5 @@
 .venv/
 __pycache__/
 .ipynb_checkpoints/
+# Raw datasets are not redistributed; download them per data/README.md
+data/*.csv
